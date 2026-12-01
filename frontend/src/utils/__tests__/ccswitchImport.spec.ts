@@ -69,9 +69,11 @@ describe('ccswitchImport utils', () => {
 
   it('encodes embedded Codex configuration as UTF-8 and escapes TOML strings', () => {
     const apiKey = 'sk-"test\\key'
+    const providerName = 'Kaka Codex "网关"'
     const params = paramsFromDeeplink(buildCcSwitchImportDeeplink({
       ...baseInput,
       apiKey,
+      providerName,
       baseUrl: 'https://example.com/网关',
       platform: 'openai',
       clientType: 'claude'
@@ -81,6 +83,9 @@ describe('ccswitchImport utils', () => {
     expect(payload.config).toContain('base_url = "https://example.com/网关"')
     expect(payload.config).toContain(`experimental_bearer_token = ${JSON.stringify(apiKey)}`)
     expect(params.get('apiKey')).toBe(apiKey)
+    expect(params.get('name')).toBe(providerName)
+    expect(payload.config).toContain(`name = ${JSON.stringify(providerName)}`)
+    expect(payload.config).toContain('[model_providers.sub2api]')
   })
 
   it.each([

@@ -161,6 +161,7 @@ func TestMCPOAuthHandlerResourceURLTrustedConfiguration(t *testing.T) {
 
 func TestMCPOAuthHandlerMetadataRawAndHostIndependent(t *testing.T) {
 	h, _, _, _ := newHandlerMCPFixture(t)
+	h.settings = service.NewSettingService(&handlerMCPSettings{values: map[string]string{service.SettingKeySiteName: "Kaka Codex"}}, h.cfg)
 	for _, auth := range []bool{false, true} {
 		c, rec := handlerMCPContext(t, http.MethodGet, "https://attacker.example/.well-known/oauth-authorization-server", "", "")
 		c.Request.Header.Set("X-Forwarded-Host", "forwarded-attacker.example")
@@ -186,6 +187,7 @@ func TestMCPOAuthHandlerMetadataRawAndHostIndependent(t *testing.T) {
 			require.Equal(t, []any{"none"}, body["token_endpoint_auth_methods_supported"])
 		} else {
 			require.Equal(t, handlerMCPResource, body["resource"])
+			require.Equal(t, "Kaka Codex management", body["resource_name"])
 			require.Equal(t, []any{"https://api.example.com"}, body["authorization_servers"])
 			require.Equal(t, []any{"header"}, body["bearer_methods_supported"])
 		}

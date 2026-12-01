@@ -63,10 +63,14 @@ func (h *MCPOAuthHandler) ResourceMetadata(c *gin.Context) {
 	}
 	u, _ := url.Parse(resource)
 	issuer := u.Scheme + "://" + u.Host
+	resourceName := "MCP management"
+	if h.settings != nil {
+		resourceName = h.settings.GetSiteName(c.Request.Context()) + " management"
+	}
 	c.JSON(http.StatusOK, oauthex.ProtectedResourceMetadata{
 		Resource: resource, AuthorizationServers: []string{issuer},
 		ScopesSupported: []string{service.MCPOAuthScope}, BearerMethodsSupported: []string{"header"},
-		ResourceName: "Sub2API management",
+		ResourceName: resourceName,
 	})
 }
 

@@ -1761,6 +1761,8 @@ function generateRoutedCodexFiles(
   apiKey: string,
   platform: GroupPlatform
 ): FileConfig[] {
+  const configSiteName = siteName.value.replace(/[\r\n]+/g, ' ')
+  const tomlSiteName = escapeTomlBasicString(configSiteName)
   const isWindows = activeTab.value === 'windows'
   const configDir = isWindows ? '%userprofile%\\.codex' : '~/.codex'
   const preferredModels: Partial<Record<GroupPlatform, string>> = {
@@ -1799,14 +1801,14 @@ function generateRoutedCodexFiles(
     ? `$env:SUB2API_API_KEY="${apiKey}"`
     : `export SUB2API_API_KEY="${apiKey}"`
 
-  const configContent = `# Codex CLI -> Sub2API ${label} group
+  const configContent = `# Codex CLI -> ${configSiteName} ${label} group
 model_provider = "sub2api"
 model = "${model}"
 review_model = "${model}"
 disable_response_storage = true
 ${codexLocalCatalogToml.value}
 [model_providers.sub2api]
-name = "Sub2API ${label}"
+name = "${tomlSiteName} ${label}"
 base_url = "${baseUrl}"
 ${codexModelCatalogMode.value === 'remote' ? `model_catalog_url = "${escapeTomlBasicString(buildCodexModelCatalogUrl(baseUrl))}"\n` : ''}env_key = "SUB2API_API_KEY"
 wire_api = "responses"
