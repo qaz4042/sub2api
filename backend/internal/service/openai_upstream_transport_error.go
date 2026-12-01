@@ -132,7 +132,9 @@ func (s *OpenAIGatewayService) handleOpenAIUpstreamTransportError(ctx context.Co
 	if errors.As(err, &pluginErr) && pluginErr.RequestSent {
 		return err
 	}
-	switch classifyUpstreamTransportError(err) {
+	classification := classifyUpstreamTransportError(err)
+	persistent := classification != upstreamTransportTransient
+	switch classification {
 	case upstreamTransportReachability:
 		s.tempUnscheduleOpenAITransportError(ctx, account, safeErr, openAITransportReachabilityCooldown)
 	case upstreamTransportProxyAuth:
