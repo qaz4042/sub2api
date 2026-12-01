@@ -7,3 +7,4 @@
 - 私有能力在独立 feature 内闭环，以最小 contract、registry、slot、provider 或 middleware 单点接入；
   不复制核心、散落私有判断或修改历史 migration。
 - 公共代码仅留接入点；提交保持单一意图；冲突优先上游核心与安全修复。
+- 品牌与日常上游合并遵循 [品牌约定](docs/品牌约定.md)；对外名称读取站点配置，不全仓替换上游标识。

@@ -138,6 +138,7 @@ docs/**/*.dmg
 docs/**/*.msi
 docs/**/*.exe
 docs/*
+!docs/品牌约定.md
 !docs/agent-resource-safety.md
 !docs/moego-json-batching.md
 !docs/admin-api-keys.md
