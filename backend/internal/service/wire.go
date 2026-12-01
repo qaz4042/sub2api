@@ -257,6 +257,9 @@ func ProvideAccountUsageService(
 	if reader, ok := usageLogRepo.(accountErrorStatsReader); ok {
 		service.errorStats = &accountErrorStatsService{reader: reader, opsService: opsService}
 	}
+	if opsService != nil {
+		service.opsMonitoring = opsService
+	}
 	return service
 }
 

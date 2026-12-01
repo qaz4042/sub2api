@@ -74,6 +74,7 @@ type ProxyWithAccountCount struct {
 	AutoFailoverLastSwitch  *time.Time
 	AutoFailoverLastReason  string
 	AutoFailoverTargetProxy *int64
+	LatencyChecked          *time.Time
 }
 
 type ProxyAccountSummary struct {

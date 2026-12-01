@@ -3,8 +3,10 @@ package service
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/usagestats"
 )
 
@@ -51,6 +53,16 @@ func (s *AccountUsageService) GetAccountUsageStatsWithOptions(ctx context.Contex
 	}
 	if s.errorStats != nil {
 		s.errorStats.enrich(ctx, stats, accountID, start, end, now)
+	}
+	if granularity == "day" {
+		if reader := s.upstreamErrorStatsReader(ctx); reader != nil {
+			counts, err := reader.GetAccountDailyUpstreamErrorCounts(ctx, accountID, start, end)
+			if err != nil {
+				slog.Warn("account_daily_upstream_errors_query_failed", "account_id", accountID, "error", err)
+			} else {
+				mergeAccountDailyUpstreamErrors(stats, counts, timezone.Now().Format("2006-01-02"))
+			}
+		}
 	}
 	if includeTests {
 		reader, ok := s.usageLogRepo.(accountScheduledTestStatsReader)

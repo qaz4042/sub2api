@@ -300,6 +300,8 @@ func (s *adminServiceImpl) CheckProxyQuality(ctx context.Context, id int64) (*Pr
 	result.ExitIP = exitInfo.IP
 	result.Country = exitInfo.Country
 	result.CountryCode = exitInfo.CountryCode
+	result.Region = exitInfo.Region
+	result.City = exitInfo.City
 	result.BaseLatencyMs = latencyMs
 	result.Items = append(result.Items, ProxyQualityCheckItem{
 		Target:    "base_connectivity",
@@ -595,6 +597,10 @@ func (s *adminServiceImpl) attachProxyLatency(ctx context.Context, proxies []Pro
 		proxies[i].AutoFailoverLastSwitch = info.AutoFailoverLastSwitch
 		proxies[i].AutoFailoverLastReason = info.AutoFailoverLastReason
 		proxies[i].AutoFailoverTargetProxy = info.AutoFailoverTargetProxy
+		if !info.UpdatedAt.IsZero() {
+			checkedAt := info.UpdatedAt
+			proxies[i].LatencyChecked = &checkedAt
+		}
 	}
 }
 
