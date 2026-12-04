@@ -37,7 +37,7 @@ func testStore(t *testing.T) *Store {
  CREATE TABLE scheduler_outbox(id bigserial PRIMARY KEY,event_type text NOT NULL,account_id bigint,payload jsonb);
  INSERT INTO proxies(id) VALUES(1),(2),(3);INSERT INTO accounts(id,proxy_id) VALUES(1,1),(2,1);`)
 	require.NoError(t, err)
-	for _, name := range []string{"244_proxy_openai_monitor.sql", "250_account_proxy_quality.sql", "251_account_proxy_quality_observations.sql", "252_account_proxy_quality_safety.sql", "253_account_proxy_quality_scope.sql", "254_account_proxy_quality_monitor_confirmation.sql"} {
+	for _, name := range []string{"244_proxy_openai_monitor.sql", "250_account_proxy_quality.sql", "251_account_proxy_quality_observations.sql", "252_account_proxy_quality_safety.sql", "253_account_proxy_quality_scope.sql", "254_account_proxy_quality_monitor_confirmation.sql", "255_account_proxy_quality_binding_change.sql"} {
 		b, e := os.ReadFile(filepath.Join("..", "..", "..", "migrations", name))
 		require.NoError(t, e)
 		_, e = db.Exec(string(b))
@@ -184,25 +184,83 @@ func TestQualityIgnoresOldFingerprintAndUnknownData(t *testing.T) {
 		})
 	}
 }
-func TestManualOverrideAndModeConflict(t *testing.T) {
-	for _, change := range []string{"proxy", "direct", "origin", "platform", "shadow"} {
-		t.Run(change, func(t *testing.T) {
+func TestTemporaryBindingConflictKeepsManagementEnabled(t *testing.T) {
+	for _, tc := range []struct{ name, pause, restore, reason string }{
+		{"outside pool", "UPDATE accounts SET proxy_id=3 WHERE id=1", "UPDATE accounts SET proxy_id=1 WHERE id=1", "outside_pool"},
+		{"direct", "UPDATE accounts SET proxy_id=NULL WHERE id=1", "UPDATE accounts SET proxy_id=1 WHERE id=1", "direct_binding"},
+		{"fallback origin", "UPDATE accounts SET proxy_fallback_origin_id=3 WHERE id=1", "UPDATE accounts SET proxy_fallback_origin_id=NULL WHERE id=1", "conflict"},
+		{"fixed failover", "UPDATE accounts SET proxy_id=2 WHERE id=1; UPDATE proxies SET fallback_mode='proxy' WHERE id=2", "UPDATE proxies SET fallback_mode='none' WHERE id=2", "conflict"},
+		{"monitor paused on new binding", "UPDATE accounts SET proxy_id=2 WHERE id=1; UPDATE proxy_openai_monitor_configs SET enabled=false WHERE proxy_id=2", "UPDATE proxy_openai_monitor_configs SET enabled=true WHERE proxy_id=2", "binding_ineligible"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			s := testStore(t)
 			samples(t, s)
 			configured(t, s)
-			changes := map[string]string{"proxy": "proxy_id=3", "direct": "proxy_id=NULL", "origin": "proxy_fallback_origin_id=3", "platform": "platform='anthropic'", "shadow": "parent_account_id=2"}
-			_, err := s.DB.Exec(`UPDATE accounts SET ` + changes[change] + ` WHERE id=1`)
+			_, err := s.DB.Exec(tc.pause)
 			require.NoError(t, err)
 			evaluate(t, s)
 			r, err := s.Read(context.Background(), 1)
 			require.NoError(t, err)
-			require.False(t, r.Enabled)
+			require.True(t, r.Enabled)
+			require.Equal(t, tc.reason, r.Reason)
 			require.Empty(t, r.Events)
-			if change == "proxy" || change == "direct" {
-				require.Equal(t, "manual_override", r.Reason)
-			} else {
-				require.Equal(t, "conflict", r.Reason)
+			_, err = s.DB.Exec(tc.restore)
+			require.NoError(t, err)
+			due(t, s)
+			evaluate(t, s)
+			r, err = s.Read(context.Background(), 1)
+			require.NoError(t, err)
+			require.True(t, r.Enabled)
+			require.Equal(t, "cooldown", r.Reason)
+			require.Empty(t, r.Events)
+		})
+	}
+}
+
+func TestManualRebindingAdoptsNewBaseline(t *testing.T) {
+	for _, allEligible := range []bool{false, true} {
+		t.Run(fmt.Sprintf("all eligible=%t", allEligible), func(t *testing.T) {
+			s := testStore(t)
+			ctx := context.Background()
+			samples(t, s)
+			configured(t, s)
+			_, err := s.DB.Exec(`UPDATE account_proxy_quality_configs SET all_eligible=$1,monitor_candidate_id=2,monitor_confirmations=2 WHERE account_id=1`, allEligible)
+			require.NoError(t, err)
+			newProxy := int64(2)
+			if allEligible {
+				newProxy = 3
 			}
+			_, err = s.DB.Exec(`UPDATE accounts SET proxy_id=$1 WHERE id=1`, newProxy)
+			require.NoError(t, err)
+			addTransportFailure(t, s, 1)
+			evaluate(t, s)
+			r, err := s.Read(ctx, 1)
+			require.NoError(t, err)
+			require.True(t, r.Enabled)
+			require.Equal(t, "cooldown", r.Reason)
+			require.Empty(t, r.Events)
+			require.Nil(t, r.Switched)
+			var expected int64
+			var confirmations int
+			require.NoError(t, s.DB.QueryRow(`SELECT expected_proxy_id,monitor_confirmations FROM account_proxy_quality_configs WHERE account_id=1`).Scan(&expected, &confirmations))
+			require.Equal(t, newProxy, expected)
+			require.Zero(t, confirmations)
+
+			// A failure before recognition cannot immediately switch the new binding back.
+			_, err = s.DB.Exec(`UPDATE account_proxy_quality_observations SET observed_at=observed_at-interval '2 minutes' WHERE NOT success;
+ UPDATE account_proxy_quality_configs SET last_binding_change_at=last_binding_change_at-interval '70 seconds' WHERE account_id=1`)
+			require.NoError(t, err)
+			due(t, s)
+			evaluate(t, s)
+			require.Equal(t, newProxy, binding(t, s))
+			addTransportFailure(t, s, 1)
+			due(t, s)
+			evaluate(t, s)
+			r, err = s.Read(ctx, 1)
+			require.NoError(t, err)
+			require.Equal(t, "business_degraded", r.Reason)
+			require.Len(t, r.Events, 1)
+			require.Equal(t, newProxy, r.Events[0].From)
 		})
 	}
 }
@@ -265,7 +323,8 @@ func TestManualWriteWinsWhileWorkerWaitsForAccountLock(t *testing.T) {
 	require.NoError(t, <-done)
 	r, err := s.Read(context.Background(), 1)
 	require.NoError(t, err)
-	require.False(t, r.Enabled)
+	require.True(t, r.Enabled)
+	require.Equal(t, "outside_pool", r.Reason)
 	require.EqualValues(t, 3, *r.Current)
 	require.Empty(t, r.Events)
 }

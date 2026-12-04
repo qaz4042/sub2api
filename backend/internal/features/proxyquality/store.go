@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/features/proxyopen"
@@ -291,11 +292,7 @@ func (s *Store) Configure(ctx context.Context, id int64, c Config) error {
 				return err
 			}
 		}
-		contains := false
-		for _, p := range poolIDs {
-			contains = contains || p == *a.Proxy
-		}
-		if !contains {
+		if !slices.Contains(poolIDs, *a.Proxy) {
 			return ErrInvalid
 		}
 		ok, poolErr := lockPool(ctx, tx, poolIDs)
@@ -361,7 +358,7 @@ func (s *Store) Step(ctx context.Context) (processed bool, stepErr error) {
 	var expected *int64
 	var last *time.Time
 	var previous monitorConfirmation
-	err = tx.QueryRowContext(ctx, `SELECT account_id,proxy_ids,expected_proxy_id,last_switch_at,version,all_eligible,coalesce(monitor_candidate_id,0),monitor_confirmations,monitor_current_sample_at,monitor_candidate_sample_at,coalesce(monitor_current_fingerprint,''),coalesce(monitor_candidate_fingerprint,'') FROM account_proxy_quality_configs WHERE enabled AND next_at<=now() ORDER BY next_at,account_id LIMIT 1 FOR UPDATE SKIP LOCKED`).
+	err = tx.QueryRowContext(ctx, `SELECT account_id,proxy_ids,expected_proxy_id,greatest(last_switch_at,last_binding_change_at),version,all_eligible,coalesce(monitor_candidate_id,0),monitor_confirmations,monitor_current_sample_at,monitor_candidate_sample_at,coalesce(monitor_current_fingerprint,''),coalesce(monitor_candidate_fingerprint,'') FROM account_proxy_quality_configs WHERE enabled AND next_at<=now() ORDER BY next_at,account_id LIMIT 1 FOR UPDATE SKIP LOCKED`).
 		Scan(&id, pq.Array(&ids), &expected, &last, &version, &allEligible, &previous.CandidateID, &previous.Count, &previous.CurrentAt, &previous.CandidateAt, &previous.CurrentFingerprint, &previous.CandidateFingerprint)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
@@ -373,6 +370,7 @@ func (s *Store) Step(ctx context.Context) (processed bool, stepErr error) {
 	reason := ""
 	disable := false
 	var target int64
+	var bindingChangedAt *time.Time
 	var confirmation monitorConfirmation
 	var gapGeneration uint64
 	var hasGuard bool
@@ -382,35 +380,28 @@ func (s *Store) Step(ctx context.Context) (processed bool, stepErr error) {
 		disable = true
 	case err != nil:
 		return true, err
-	case a.Platform != "openai" || a.Parent != nil || a.Origin != nil:
+	case a.Platform != "openai" || a.Parent != nil:
 		reason = "conflict"
 		disable = true
-	case a.Proxy == nil || expected == nil || *a.Proxy != *expected:
-		reason = "manual_override"
-		disable = true
+	case a.Origin != nil:
+		reason = "conflict"
+		expected = nil
+	case a.Proxy == nil:
+		reason = "direct_binding"
+		expected = nil
+	case !allEligible && !slices.Contains(ids, *a.Proxy):
+		reason = "outside_pool"
+		expected = nil
 	case a.Status != "active":
 		reason = "account_unavailable"
 	default:
-		if s.guard != nil {
-			var pending bool
-			gapGeneration, pending = s.guard.gapSnapshot(id)
-			hasGuard = true
-			if pending {
-				reason = "collection_unavailable"
-				break
-			}
-		}
 		if allEligible {
 			ids, err = eligibleIDs(ctx, tx)
 			if err != nil {
 				return true, err
 			}
 			// Always lock/check the current binding even if it left the dynamic pool.
-			found := false
-			for _, proxyID := range ids {
-				found = found || proxyID == *a.Proxy
-			}
-			if !found {
+			if !slices.Contains(ids, *a.Proxy) {
 				ids = append(ids, *a.Proxy)
 			}
 		}
@@ -420,6 +411,9 @@ func (s *Store) Step(ctx context.Context) (processed bool, stepErr error) {
 		}
 		if !ok {
 			reason = "conflict"
+			if expected != nil && *a.Proxy != *expected {
+				expected = nil
+			}
 			break
 		}
 		var now time.Time
@@ -429,6 +423,28 @@ func (s *Store) Step(ctx context.Context) (processed bool, stepErr error) {
 		qs, e := proxyopen.ReadQuality(ctx, tx, ids, now)
 		if e != nil {
 			return true, e
+		}
+		if expected == nil || *a.Proxy != *expected {
+			reason = "binding_ineligible"
+			expected = nil
+			for _, q := range qs {
+				if q.ID == *a.Proxy && q.Eligible && q.Enabled {
+					expected = a.Proxy
+					bindingChangedAt = &now
+					reason = "cooldown"
+					break
+				}
+			}
+			break
+		}
+		if s.guard != nil {
+			var pending bool
+			gapGeneration, pending = s.guard.gapSnapshot(id)
+			hasGuard = true
+			if pending {
+				reason = "collection_unavailable"
+				break
+			}
 		}
 		actual, e := readBusiness(ctx, tx, id, *a.Proxy, ids, now, last)
 		if e != nil {
@@ -461,11 +477,12 @@ func (s *Store) Step(ctx context.Context) (processed bool, stepErr error) {
 		}
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE account_proxy_quality_configs SET enabled=enabled AND NOT $2,reason=$3,
- expected_proxy_id=CASE WHEN $4::bigint>0 THEN $4 ELSE expected_proxy_id END,
+ expected_proxy_id=CASE WHEN $4::bigint>0 THEN $4 ELSE $11 END,
+ last_binding_change_at=coalesce($12,last_binding_change_at),
  last_switch_at=CASE WHEN $4::bigint>0 THEN now() ELSE last_switch_at END,
  last_evaluated_at=now(),next_at=now()+interval '30 seconds',updated_at=now(),version=version+CASE WHEN $2 THEN 1 ELSE 0 END,
  monitor_candidate_id=NULLIF($5,0),monitor_confirmations=$6,monitor_current_sample_at=$7,monitor_candidate_sample_at=$8,
- monitor_current_fingerprint=NULLIF($9,''),monitor_candidate_fingerprint=NULLIF($10,'') WHERE account_id=$1`, id, disable, reason, target, confirmation.CandidateID, confirmation.Count, confirmation.CurrentAt, confirmation.CandidateAt, confirmation.CurrentFingerprint, confirmation.CandidateFingerprint)
+ monitor_current_fingerprint=NULLIF($9,''),monitor_candidate_fingerprint=NULLIF($10,'') WHERE account_id=$1`, id, disable, reason, target, confirmation.CandidateID, confirmation.Count, confirmation.CurrentAt, confirmation.CandidateAt, confirmation.CurrentFingerprint, confirmation.CandidateFingerprint, expected, bindingChangedAt)
 	if err != nil {
 		return true, err
 	}
