@@ -55,11 +55,23 @@ beforeEach(() => {
 afterEach(() => wrapper?.unmount())
 
 describe('proxy list filter pagination', () => {
+  it('selects active status and requests active proxies on the first page by default', async () => {
+    wrapper = mountView()
+    await flushPromises()
+
+    const statusFilter = wrapper.get<HTMLSelectElement>('select[data-filter="admin.proxies.allStatus"]')
+    expect(statusFilter.element.value).toBe('active')
+    expect(listProxies).toHaveBeenNthCalledWith(
+      1, 1, expect.any(Number), expect.objectContaining({ status: 'active' }),
+      { signal: expect.any(AbortSignal) }
+    )
+  })
+
   it.each([
     ['protocol', 'admin.proxies.allProtocols', 'socks5', ''],
     ['protocol', 'admin.proxies.allProtocols', '', 'http'],
     ['status', 'admin.proxies.allStatus', 'expired', ''],
-    ['status', 'admin.proxies.allStatus', '', 'active']
+    ['status', 'admin.proxies.allStatus', '', '']
   ])('starts at page one when changing %s through %s to "%s"', async (field, placeholder, value, initial) => {
     wrapper = mountView()
     await flushPromises()

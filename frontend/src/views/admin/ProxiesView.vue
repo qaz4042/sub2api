@@ -1096,7 +1096,7 @@ const loading = ref(false)
 const searchQuery = ref('')
 const filters = reactive({
   protocol: '',
-  status: ''
+  status: 'active'
 })
 const pagination = reactive({
   page: 1,
