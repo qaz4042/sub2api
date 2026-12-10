@@ -1,0 +1,64 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+)
+
+type channelStatusRepo struct {
+	ChannelMonitorRepository
+	availabilityErr error
+}
+
+func (*channelStatusRepo) ListEnabled(context.Context) ([]*ChannelMonitor, error) {
+	return []*ChannelMonitor{
+		{ID: 3, PrimaryModel: "private"},
+		{ID: 7, PrimaryModel: "quota", CheckMode: MonitorCheckModeQuota},
+		{ID: 13, PrimaryModel: "gpt-sol", IntervalSeconds: 120},
+		{ID: 14, PrimaryModel: "waiting"},
+	}, nil
+}
+
+func (*channelStatusRepo) ListRecentHistoryForMonitors(_ context.Context, ids []int64, _ map[int64]string, limit int) (map[int64][]*ChannelMonitorHistoryEntry, error) {
+	if len(ids) != 2 || ids[0] != 13 || ids[1] != 14 || limit != 60 {
+		return nil, errors.New("unexpected monitor selection")
+	}
+	return map[int64][]*ChannelMonitorHistoryEntry{
+		13: {
+			{Status: "degraded", CheckedAt: time.Unix(200, 0)},
+			{Status: "failed", CheckedAt: time.Unix(100, 0)},
+		},
+	}, nil
+}
+
+func (r *channelStatusRepo) ComputeAvailabilityForMonitors(_ context.Context, _ []int64, _ int) (map[int64][]*ChannelMonitorAvailability, error) {
+	return map[int64][]*ChannelMonitorAvailability{
+		13: {{Model: "gpt-sol", AvailabilityPct: 50, TotalChecks: 2}},
+	}, r.availabilityErr
+}
+
+func TestExportChannelStatus(t *testing.T) {
+	repo := &channelStatusRepo{}
+	service := &ChannelMonitorService{repo: repo}
+	allowed := map[int64]struct{}{7: {}, 13: {}, 14: {}}
+	snapshot, err := service.ExportChannelStatus(context.Background(), allowed)
+	require.NoError(t, err)
+	require.Len(t, snapshot.Channels, 2)
+	first := snapshot.Channels[0]
+	require.Equal(t, "gpt-sol", first.Model)
+	require.Equal(t, "degraded", *first.Status)
+	require.Equal(t, "failed", first.History[0].Status)
+	require.Equal(t, 50.0, *first.Availability7d)
+	require.Equal(t, 2, first.Samples)
+	require.Equal(t, 360, first.ProbeMaxAgeSeconds)
+	require.Nil(t, snapshot.Channels[1].Availability7d)
+
+	repo.availabilityErr = errors.New("database unavailable")
+	snapshot, err = service.ExportChannelStatus(context.Background(), allowed)
+	require.ErrorIs(t, err, repo.availabilityErr)
+	require.Nil(t, snapshot)
+}
