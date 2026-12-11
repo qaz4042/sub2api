@@ -1,5 +1,53 @@
 # 运维提示
 
+## 兼容上游模型接入
+
+适用于把 OpenAI 兼容上游接入 Sub2API，再通过现有平台 Key 在 Codex 中选用模型。新增模型优先复用上游账号、分组和渠道配置。
+
+```mermaid
+flowchart TD
+    A[确认模型 ID、凭证类型、接口及能力] --> B[从目标主机测试直连上游]
+    B --> C[配置上游账号、精确模型映射和协议]
+    C --> D{复用现有 Key 和分组？}
+    D -->|是| E[核对分组白名单、渠道定价和旧账号候选范围]
+    D -->|否| F[通过专属分组发放平台 Key]
+    E --> G[验证模型列表和 Codex 元数据]
+    F --> G
+    G --> H[实测流式回复、所需能力、账号路由和扣费]
+    H --> I{新旧模型均通过？}
+    I -->|通过| J[记录验收结果与回滚项]
+    I -->|失败| K[按故障环节修正，必要时恢复原配置]
+    K --> G
+```
+
+### 配置与验收
+
+| 环节 | 操作与验证 |
+| --- | --- |
+| 上游 | 核对模型 ID、Base URL、凭证类型、套餐用途与到期时间。用目标主机直连所需接口。若启用了上游域名白名单，按需放行对应域名。 |
+| 路由 | 账号模型映射明确列出可接收的模型。混合分组须检查旧 OAuth 账号的空映射是否也会接受新模型。保留现有映射语义，先约束候选账号，再开放新模型。 |
+| 权限与计费 | 检查分组 `model_allowlist`。渠道启用 `restrict_models` 时，为新模型添加当前平台对应的价格条目。确认费率来源、币种、每 Token 存储单位和分组倍率，并检查公开分组已有 Key 的可见范围。 |
+| Codex 菜单 | 用实际平台 Key 检查 `/models?client_version=<版本>`。如果客户端加载了本地 `model_catalog_json`，同步更新对应条目的 `supported_reasoning_levels` 和 `input_modalities`。 |
+| 请求与账单 | 用同一把 Key 各跑一次新旧模型的 `/responses` 流式请求。按需求补跑工具调用和附图识别。查用量记录中的模型、账号、推理档位和实际扣费。 |
+
+### MiMo V2.6 实例
+
+- Flash 和 Pro 共用一个 MiMo 上游账号，分别配置精确模型映射。Codex 请求走 `/responses`，账号使用 `force_chat_completions` 由网关转换。流式文本、Shell 工具调用和附图识别均已验证。
+- 本机目录向两款模型开放 `None` 和 `High`。小米将各非 `none` 档统一视为开启推理。当前转换链路实测 `None` 也可能产生推理输出，菜单描述沿用上游默认行为。两款模型的 `input_modalities` 均包含 `text`、`image`，图片按输入 Token 计费。 [MiMo Responses 接口](https://mimo.mi.com/docs/en-US/api/chat/responses) · [图片理解](https://mimo.mi.com/docs/en-US/quick-start/usage-guide/multimodal-understanding/image-understanding)
+- 「标准计费」示例采用小米海外实时 API 美元价和 `1.0×` 分组倍率，上游 TokenPlan Credits 按套餐结算。复用该方案时以接入当日官方价格和目标分组配置为准。 [MiMo 价格](https://mimo.mi.com/platform/docs/en-US/pricing)
+
+### 可复制任务模板
+
+```text
+按《运维提示 → 兼容上游模型接入》完成本次配置并实测。
+目标实例和分组：<主机或环境> / <分组>，<复用现有 Key 或仅指定用户可用>
+上游：<供应商> / <Base URL> / <模型 ID> / <凭证引用和类型>
+能力：流式文本，<推理档位、工具调用、图片输入按需填写>，<是否更新本机 Codex 目录>
+计费：<采用的价表、币种、分组倍率>
+保留修改前的配置。确认实际平台 Key 可发现并调用新模型，原有模型回归通过。
+反馈模型菜单、实际命中账号、用量扣费和回滚入口。凭证通过现有安全渠道提供。
+```
+
 ## Nginx 反代
 
 Nginx 反代 Sub2API 或 CRS，并配合 Codex CLI 使用时，需要在 `http` 块启用：
