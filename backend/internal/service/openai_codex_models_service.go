@@ -2185,14 +2185,17 @@ func (s *OpenAIGatewayService) fetchCodexModelsManifestUpstream(ctx context.Cont
 	}
 	etag := response.upstreamETag
 	manifest := &OpenAIModelsResponse{
-		Body:                         body,
-		ETag:                         etag,
-		upstreamETag:                 etag,
-		upstreamSourceBody:           append([]byte(nil), upstreamBody...),
-		convertedFromOpenAIModelList: convertedFromOpenAIModelList,
+		Body:         body,
+		ETag:         etag,
+		upstreamETag: etag,
 	}
-	if request.useAPIKeyUpstream && !bytes.Equal(body, upstreamBody) {
-		manifest.ETag = codexModelsManifestBodyETag(body)
+	if request.useAPIKeyUpstream {
+		// Client-specific API key metadata is rebuilt from the original upstream body.
+		manifest.upstreamSourceBody = append([]byte(nil), upstreamBody...)
+		manifest.convertedFromOpenAIModelList = convertedFromOpenAIModelList
+		if !bytes.Equal(body, upstreamBody) {
+			manifest.ETag = codexModelsManifestBodyETag(body)
+		}
 	}
 	return manifest, nil
 }
