@@ -4,6 +4,7 @@ import {
   GROK_CC_SWITCH_MODEL,
   OPENAI_CC_SWITCH_CODEX_MODEL,
   buildCcSwitchImportDeeplink,
+  resolveCcSwitchClientTypes,
   resolveCcSwitchBaseUrl,
 } from '@/utils/ccswitchImport'
 import type { GroupPlatform } from '@/types'
@@ -14,6 +15,17 @@ function paramsFromDeeplink(deeplink: string): URLSearchParams {
 }
 
 describe('ccswitchImport utils', () => {
+  it.each([
+    ['openai', false, ['codex-http', 'codex-websocket']],
+    ['openai', true, ['codex-http', 'codex-websocket', 'claude']],
+    ['composite', false, ['claude', 'codex-http']],
+    ['antigravity', false, ['claude', 'gemini']],
+    ['gemini', false, ['gemini']],
+    ['anthropic', false, ['claude']],
+  ] as const)('offers compatible CC Switch clients for %s (Messages dispatch: %s)', (platform, allowMessagesDispatch, expected) => {
+    expect(resolveCcSwitchClientTypes(platform, allowMessagesDispatch)).toEqual(expected)
+  })
+
   it('prefers the dedicated import URL and falls back safely', () => {
     expect(resolveCcSwitchBaseUrl({ ccs_import_base_url: 'https://ccs.example.com///', api_base_url: 'https://api.example.com' }, 'https://web.example.com')).toBe('https://ccs.example.com')
     expect(resolveCcSwitchBaseUrl({ api_base_url: 'https://api.example.com///' }, 'https://web.example.com')).toBe('https://api.example.com')
@@ -46,7 +58,7 @@ describe('ccswitchImport utils', () => {
         ...baseInput,
         baseUrl,
         platform: 'openai',
-        clientType: 'claude'
+        clientType: 'codex-http'
       })
     )
 
@@ -61,11 +73,34 @@ describe('ccswitchImport utils', () => {
     expect(payload.config).toContain(`model = "${OPENAI_CC_SWITCH_CODEX_MODEL}"`)
     expect(payload.config.split('[model_providers.')[0]).toContain('web_search = "live"')
     expect(payload.config).toContain('requires_openai_auth = false')
-    expect(payload.config).not.toContain('supports_websockets')
+    expect(payload.config).toContain('supports_websockets = false')
     expect(payload.config).toContain('experimental_bearer_token = "sk-test"')
     expect(payload.config).toContain('"x-openai-actor-authorization" = "local-image-extension"')
     // Global feature choices are preserved by CC Switch, not imported per provider.
     expect(payload.config).not.toContain('[features]')
+  })
+
+  it.each(['openai', 'composite'] as const)('honors the Claude selection for %s', (platform) => {
+    const params = paramsFromDeeplink(buildCcSwitchImportDeeplink({
+      ...baseInput,
+      platform,
+      clientType: 'claude'
+    }))
+
+    expect(params.get('app')).toBe('claude')
+    expect(params.get('endpoint')).toBe(baseInput.baseUrl)
+    expect(params.has('config')).toBe(false)
+  })
+
+  it('imports Codex over HTTP for a composite group', () => {
+    const params = paramsFromDeeplink(buildCcSwitchImportDeeplink({
+      ...baseInput,
+      platform: 'composite',
+      clientType: 'codex-http'
+    }))
+
+    expect(params.get('app')).toBe('codex')
+    expect(atob(params.get('config') || '')).toContain('supports_websockets = false')
   })
 
   it('encodes embedded Codex configuration as UTF-8 and escapes TOML strings', () => {
@@ -77,7 +112,7 @@ describe('ccswitchImport utils', () => {
       providerName,
       baseUrl: 'https://example.com/网关',
       platform: 'openai',
-      clientType: 'claude'
+      clientType: 'codex-http'
     }))
     const bytes = Uint8Array.from(atob(params.get('config') || ''), (char) => char.charCodeAt(0))
     const payload = JSON.parse(new TextDecoder().decode(bytes)) as { config: string }

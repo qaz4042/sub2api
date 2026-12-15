@@ -26,6 +26,28 @@ export interface CcSwitchBaseUrlSettings {
   api_base_url?: string | null
 }
 
+export function resolveCcSwitchClientTypes(
+  platform: GroupPlatform | null | undefined,
+  allowMessagesDispatch = false
+): [CcSwitchClientType, ...CcSwitchClientType[]] {
+  switch (platform) {
+    case 'openai':
+      return [
+        'codex-http',
+        'codex-websocket',
+        ...(allowMessagesDispatch ? ['claude'] as const : [])
+      ]
+    case 'composite':
+      return ['claude', 'codex-http']
+    case 'antigravity':
+      return ['claude', 'gemini']
+    case 'gemini':
+      return ['gemini']
+    default:
+      return ['claude']
+  }
+}
+
 export function resolveCcSwitchBaseUrl(
   settings: CcSwitchBaseUrlSettings | null | undefined,
   currentOrigin: string,
@@ -82,7 +104,9 @@ export function resolveCcSwitchImportConfig(
         app: clientType === 'gemini' ? 'gemini' : 'claude',
         endpoint: `${baseUrl.replace(/\/+$/, '')}/antigravity`
       }
+    case 'composite':
     case 'openai':
+      if (clientType === 'claude') return { app: 'claude', endpoint: baseUrl }
       return {
         app: 'codex',
         // CC Switch's Codex provider appends the OpenAI-compatible path itself.

@@ -1105,7 +1105,7 @@
         <p v-if="!selectingCodexTransport" class="text-sm text-gray-600 dark:text-gray-400">
           {{ t('keys.ccsClientSelect.description') }}
         </p>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <button
             v-for="option in ccsClientOptions"
             :key="option.clientType"
@@ -1241,6 +1241,7 @@ import {
   CC_SWITCH_USAGE_SCRIPT,
   buildCcSwitchImportDeeplink,
   resolveCcSwitchBaseUrl,
+  resolveCcSwitchClientTypes,
   type CcSwitchClientType
 } from '@/utils/ccswitchImport'
 
@@ -1423,16 +1424,25 @@ const showResetRateLimitDialog = ref(false)
 const showUseKeyModal = ref(false)
 const showColumnDropdown = ref(false)
 const pendingCcsRow = ref<ApiKey | null>(null)
-const selectingCodexTransport = computed(() => pendingCcsRow.value?.group?.platform === 'openai')
-const ccsClientOptions = computed(() => selectingCodexTransport.value
-  ? [
-      { clientType: 'codex-http', icon: 'terminal', label: 'codexHttp' },
-      { clientType: 'codex-websocket', icon: 'terminal', label: 'codexWebSocket' }
-    ] as const
-  : [
-      { clientType: 'claude', icon: 'terminal', label: 'claudeCode' },
-      { clientType: 'gemini', icon: 'sparkles', label: 'geminiCli' }
-    ] as const)
+const ccsClientOptionByType = {
+  'claude': { icon: 'terminal', label: 'claudeCode' },
+  'gemini': { icon: 'sparkles', label: 'geminiCli' },
+  'codex-http': { icon: 'terminal', label: 'codexHttp' },
+  'codex-websocket': { icon: 'terminal', label: 'codexWebSocket' }
+} as const satisfies Record<CcSwitchClientType, { icon: string; label: string }>
+const pendingCcsClientTypes = computed(() => {
+  const group = pendingCcsRow.value?.group
+  return resolveCcSwitchClientTypes(group?.platform, group?.allow_messages_dispatch)
+})
+const selectingCodexTransport = computed(() =>
+  pendingCcsClientTypes.value.every((clientType) => clientType.startsWith('codex-'))
+)
+const ccsClientOptions = computed(() =>
+  pendingCcsClientTypes.value.map((clientType) => ({
+    clientType,
+    ...ccsClientOptionByType[clientType]
+  }))
+)
 const selectedKey = ref<ApiKey | null>(null)
 const copiedKeyId = ref<number | null>(null)
 const groupSelectorKeyId = ref<number | null>(null)
@@ -2053,14 +2063,17 @@ const resetRateLimitUsage = async () => {
 }
 
 const importToCcswitch = (row: ApiKey) => {
-  const platform = row.group?.platform || 'anthropic'
+  const [clientType, ...choices] = resolveCcSwitchClientTypes(
+    row.group?.platform,
+    row.group?.allow_messages_dispatch
+  )
 
-  if (platform === 'antigravity' || platform === 'openai') {
+  if (choices.length > 0) {
     pendingCcsRow.value = row
     return
   }
 
-  executeCcsImport(row, platform === 'gemini' ? 'gemini' : 'claude')
+  executeCcsImport(row, clientType)
 }
 
 const executeCcsImport = (row: ApiKey, clientType: CcSwitchClientType) => {

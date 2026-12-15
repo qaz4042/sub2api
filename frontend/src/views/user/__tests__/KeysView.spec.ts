@@ -303,10 +303,13 @@ describe('user KeysView column settings', () => {
   it.each([
     { platform: 'openai', choice: 'codexHttp', app: 'codex', webSocket: false },
     { platform: 'openai', choice: 'codexWebSocket', app: 'codex', webSocket: true },
+    { platform: 'openai', allowMessagesDispatch: true, choice: 'claudeCode', app: 'claude', webSocket: undefined },
     { platform: 'antigravity', choice: 'geminiCli', app: 'gemini', webSocket: undefined },
-  ])('imports a $platform key to CC Switch after choosing $choice', async ({ platform, choice, app, webSocket }) => {
+    { platform: 'composite', choice: 'claudeCode', app: 'claude', webSocket: undefined },
+    { platform: 'composite', choice: 'codexHttp', app: 'codex', webSocket: false },
+  ])('imports a $platform key to CC Switch after choosing $choice', async ({ platform, allowMessagesDispatch = false, choice, app, webSocket }) => {
     listKeys.mockResolvedValueOnce({
-      items: [{ ...createApiKey(), group_id: 1, group: { id: 1, name: 'Test group', platform } }],
+      items: [{ ...createApiKey(), group_id: 1, group: { id: 1, name: 'Test group', platform, allow_messages_dispatch: allowMessagesDispatch } }],
       total: 1,
       page: 1,
       page_size: 20,
@@ -332,7 +335,7 @@ describe('user KeysView column settings', () => {
       expect(params.get('app')).toBe(app)
 
       if (webSocket === undefined) {
-        expect(params.get('endpoint')).toBe(`${window.location.origin}/antigravity`)
+        expect(params.get('endpoint')).toBe(window.location.origin + (platform === 'antigravity' ? '/antigravity' : ''))
         expect(params.has('config')).toBe(false)
       } else {
         const { config } = JSON.parse(atob(params.get('config') || '')) as { config: string }
