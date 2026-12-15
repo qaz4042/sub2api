@@ -21,14 +21,17 @@ func RegisterChannelStatusExport(r *gin.Engine, h *handler.ChannelMonitorUserHan
 		log.Print("Channel status export disabled: invalid service token")
 		return
 	}
+	group := strings.TrimSpace(cfg.MonitorGroup)
 	ids := make(map[int64]struct{})
-	for _, value := range strings.Split(cfg.MonitorIDs, ",") {
-		id, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
-		if err != nil || id <= 0 {
-			log.Print("Channel status export disabled: configure valid monitor IDs")
-			return
+	if group == "" {
+		for _, value := range strings.Split(cfg.MonitorIDs, ",") {
+			id, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+			if err != nil || id <= 0 {
+				log.Print("Channel status export disabled: configure a monitor group or valid monitor IDs")
+				return
+			}
+			ids[id] = struct{}{}
 		}
-		ids[id] = struct{}{}
 	}
 	expected := sha256.Sum256([]byte(cfg.Token))
 	r.GET("/api/internal/v1/channel-status", func(c *gin.Context) {
@@ -40,6 +43,6 @@ func RegisterChannelStatusExport(r *gin.Engine, h *handler.ChannelMonitorUserHan
 			c.Status(http.StatusUnauthorized)
 			return
 		}
-		h.ExportChannelStatus(c, ids)
+		h.ExportChannelStatus(c, ids, group)
 	})
 }

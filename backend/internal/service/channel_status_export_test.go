@@ -17,9 +17,9 @@ type channelStatusRepo struct {
 func (*channelStatusRepo) ListEnabled(context.Context) ([]*ChannelMonitor, error) {
 	return []*ChannelMonitor{
 		{ID: 3, PrimaryModel: "private"},
-		{ID: 7, PrimaryModel: "quota", CheckMode: MonitorCheckModeQuota},
-		{ID: 13, PrimaryModel: "gpt-sol", IntervalSeconds: 120},
-		{ID: 14, PrimaryModel: "waiting"},
+		{ID: 7, PrimaryModel: "quota", GroupName: "官网公开", CheckMode: MonitorCheckModeQuota},
+		{ID: 13, PrimaryModel: "gpt-sol", GroupName: "官网公开", IntervalSeconds: 120},
+		{ID: 14, PrimaryModel: "waiting", GroupName: "官网公开"},
 	}, nil
 }
 
@@ -45,7 +45,7 @@ func TestExportChannelStatus(t *testing.T) {
 	repo := &channelStatusRepo{}
 	service := &ChannelMonitorService{repo: repo}
 	allowed := map[int64]struct{}{7: {}, 13: {}, 14: {}}
-	snapshot, err := service.ExportChannelStatus(context.Background(), allowed)
+	snapshot, err := service.ExportChannelStatus(context.Background(), allowed, "")
 	require.NoError(t, err)
 	require.Len(t, snapshot.Channels, 2)
 	first := snapshot.Channels[0]
@@ -58,7 +58,21 @@ func TestExportChannelStatus(t *testing.T) {
 	require.Nil(t, snapshot.Channels[1].Availability7d)
 
 	repo.availabilityErr = errors.New("database unavailable")
-	snapshot, err = service.ExportChannelStatus(context.Background(), allowed)
+	snapshot, err = service.ExportChannelStatus(context.Background(), allowed, "")
 	require.ErrorIs(t, err, repo.availabilityErr)
 	require.Nil(t, snapshot)
+}
+
+func TestExportChannelStatusByGroup(t *testing.T) {
+	service := &ChannelMonitorService{repo: &channelStatusRepo{}}
+	legacyIDs := map[int64]struct{}{3: {}}
+	snapshot, err := service.ExportChannelStatus(context.Background(), legacyIDs, "官网公开")
+	require.NoError(t, err)
+	require.Len(t, snapshot.Channels, 2)
+	require.Equal(t, "gpt-sol", snapshot.Channels[0].Model)
+	require.Equal(t, "waiting", snapshot.Channels[1].Model)
+
+	snapshot, err = service.ExportChannelStatus(context.Background(), legacyIDs, "不存在的分组")
+	require.NoError(t, err)
+	require.Empty(t, snapshot.Channels)
 }

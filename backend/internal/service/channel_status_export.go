@@ -29,13 +29,16 @@ type ChannelStatusProbe struct {
 	LatencyMs *int      `json:"latency_ms"`
 }
 
-func (s *ChannelMonitorService) ExportChannelStatus(ctx context.Context, allowed map[int64]struct{}) (*ChannelStatusSnapshot, error) {
+func (s *ChannelMonitorService) ExportChannelStatus(ctx context.Context, allowed map[int64]struct{}, group string) (*ChannelStatusSnapshot, error) {
 	monitors, err := s.repo.ListEnabled(ctx)
 	if err != nil {
 		return nil, err
 	}
 	monitors = slices.DeleteFunc(monitors, func(m *ChannelMonitor) bool {
 		_, included := allowed[m.ID]
+		if group != "" {
+			included = m.GroupName == group
+		}
 		return !included || m.PrimaryModel == "" || m.CheckMode == MonitorCheckModeQuota
 	})
 	snapshot := &ChannelStatusSnapshot{Channels: make([]ChannelStatusEntry, 0, len(monitors))}

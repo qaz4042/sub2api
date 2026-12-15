@@ -56,6 +56,18 @@ ssh my4g 'curl -fsS http://127.0.0.1:8080/health'
 
 公网访问按需手工验证，不作为发布脚本的自动成功条件。
 
+## Codex App 生成提交信息
+
+Codex App 当前使用 `gpt-6-luna` 自动生成提交信息。调整模型目录、分组白名单、渠道定价或
+Composite 路由时，保留以下配置。
+
+- 「标准计费」分组（ID `2`）的模型白名单包含 `gpt-6-luna`。
+- 「OpenAI 标准计费」渠道（ID `1`）在启用「限制模型」时，保留 OpenAI 平台下的 `gpt-6-luna` 定价条目。
+- Composite 通过内置规则将 `gpt-6-luna` 路由到 OpenAI，分组内须有可调度的 OpenAI 账号支持该模型。
+
+变更后，用「标准计费」分组的 Key 向 `POST /v1/responses` 发送 `model: gpt-6-luna` 的最小请求，确认返回已完成的文本响应。
+也可在 Codex App 提交窗口点「生成提交信息」验证。
+
 ## 调试日志安全
 
 生产环境不要长期启用 `SUB2API_DEBUG_GATEWAY_BODY`。该配置可能把请求和响应正文写入

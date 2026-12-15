@@ -118,8 +118,9 @@ type Config struct {
 }
 
 type ChannelStatusExportConfig struct {
-	Token      string `mapstructure:"token"`
-	MonitorIDs string `mapstructure:"monitor_ids"`
+	Token        string `mapstructure:"token"`
+	MonitorIDs   string `mapstructure:"monitor_ids"`
+	MonitorGroup string `mapstructure:"monitor_group"`
 }
 
 // SimpleModeConfig controls optional behavior in simple mode.
@@ -1963,6 +1964,7 @@ func load(allowMissingJWTSecret bool) (*Config, error) {
 	viper.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	viper.SetDefault("channel_status_export.token", "")
 	viper.SetDefault("channel_status_export.monitor_ids", "")
+	viper.SetDefault("channel_status_export.monitor_group", "")
 	if tz, ok := os.LookupEnv("TZ"); ok && strings.TrimSpace(tz) != "" {
 		// AutomaticEnv 会先把 timezone 映射到 TIMEZONE；显式 Set 保证标准 TZ 变量优先。
 		viper.Set("timezone", strings.TrimSpace(tz))
