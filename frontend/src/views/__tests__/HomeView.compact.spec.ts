@@ -172,6 +172,21 @@ describe('HomeView compact mode', () => {
     expect(modelPlazaDestination(wrapper)).toBe('/model-plaza')
   })
 
+  it('offers three guides and links only the setup guides to API Keys', () => {
+    const wrapper = mountHome()
+    const guides = wrapper.findAll('details')
+
+    expect(guides.map((guide) => guide.get('summary').text())).toEqual([
+      expect.stringContaining('home.guides.codex.title'),
+      expect.stringContaining('home.guides.ccSwitch.title'),
+      expect.stringContaining('home.guides.community.title'),
+    ])
+    expect(guides.every((guide) => guide.attributes('open') === undefined)).toBe(true)
+    expect(guides[0].getComponent(RouterLinkStub).props('to')).toBe('/keys')
+    expect(guides[1].getComponent(RouterLinkStub).props('to')).toBe('/keys')
+    expect(guides[2].findComponent(RouterLinkStub).exists()).toBe(false)
+  })
+
   it('hides the model plaza link when the feature is disabled', () => {
     const wrapper = mountHome({
       compact_home_enabled: true,

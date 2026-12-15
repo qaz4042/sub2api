@@ -17,10 +17,24 @@ export default {
     // User-focused value proposition
     heroSubtitle: 'Codex Dev Tools & Community',
     heroDescription: 'An AI development tools hub built around Codex: setup guides, CC Switch configuration, API Key and Base URL management, a model plaza, and a community of developers sharing experience',
-    tags: {
-      subscriptionToApi: 'Codex Tutorials',
-      stickySession: 'CC Switch Setup',
-      realtimeBilling: 'Developer Community'
+    guides: {
+      codex: {
+        title: 'Codex Tutorials',
+        summary: 'Set up Codex App or CLI manually',
+        instructions: 'On the API Keys page, choose a key and select Use Key. Follow the instructions for your client to set the Base URL and API key. Then choose an available model and send a test message.',
+        modelTip: 'Missing a model? Check that your key has access to it, then quit Codex App completely and reopen it.'
+      },
+      ccSwitch: {
+        title: 'CC Switch Setup',
+        summary: 'Import your Codex configuration',
+        instructions: 'Open CC Switch. On the API Keys page, select Import to CCS and choose Codex. Enable the imported provider in CC Switch, then open Codex and send a test message.'
+      },
+      community: {
+        title: 'Developer Community',
+        summary: 'Share workflows and setup tips',
+        instructions: 'Share useful configurations and what you’ve learned about different models. When reporting an issue, include the client version, model name, and error message. Remove any API keys before sharing.'
+      },
+      openKeys: 'Go to API Keys'
     },
     // Pain points section
     painPoints: {
@@ -50,12 +64,22 @@ export default {
       subtitle: 'Three simple steps to stress-free AI access'
     },
     features: {
-      unifiedGateway: 'One-Click Access',
-      unifiedGatewayDesc: 'Get a single API key to call all connected AI models. No separate applications needed.',
-      multiAccount: 'Always Reliable',
-      multiAccountDesc: 'Smart routing across multiple upstream accounts with automatic failover. Say goodbye to errors.',
-      balanceQuota: 'Pay What You Use',
-      balanceQuotaDesc: 'Usage-based billing with quota limits. Full visibility into team consumption.'
+      quality: {
+        title: 'Quality',
+        description: 'Access the latest flagship model, ChatGPT 6.3, through official long-term subscription accounts with ongoing model quality monitoring.'
+      },
+      speed: {
+        title: 'Speed',
+        description: 'Connect directly from mainland China to our Hong Kong data center with 30 ms access latency.'
+      },
+      stability: {
+        title: 'Reliability',
+        description: 'Redundant network egress and automatic route selection around the clock. Preferred routes to OpenAI average 270 ms RTT.'
+      },
+      security: {
+        title: 'Security',
+        description: 'Direct connections to official services, no conversation data stored, and no multi-hop relays. Our team has used the service heavily for over six months.'
+      }
     },
     // Comparison section
     comparison: {
@@ -98,7 +122,6 @@ export default {
       description: 'One API, Multiple Choices',
       supported: 'Supported',
       soon: 'Soon',
-      claude: 'Claude',
       gemini: 'Gemini',
       antigravity: 'Antigravity',
       more: 'More'

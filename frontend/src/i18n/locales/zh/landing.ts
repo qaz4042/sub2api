@@ -17,10 +17,24 @@ export default {
     // 新增：面向用户的价值主张
     heroSubtitle: 'Codex 开发者工具与交流社区',
     heroDescription: '以 Codex 为主的 AI 开发工具站与交流社区：Codex 接入教程、CC Switch 配置、API Key 与 Base URL 管理、模型广场与开发者经验交流',
-    tags: {
-      subscriptionToApi: 'Codex 教程',
-      stickySession: 'CC Switch 接入',
-      realtimeBilling: '开发者交流'
+    guides: {
+      codex: {
+        title: 'Codex 教程',
+        summary: '手动配置 Codex App 或 CLI',
+        instructions: '在「API 密钥」页选择密钥，点击「使用密钥」，按客户端说明配置 Base URL 和 API Key。配置完成后，选一个可用模型发送消息，确认接入成功。',
+        modelTip: '找不到模型？先确认当前密钥可以使用该模型，再完全退出并重新打开 Codex App。'
+      },
+      ccSwitch: {
+        title: 'CC Switch 接入',
+        summary: '一键导入 Codex 配置',
+        instructions: '打开 CC Switch，在本站「API 密钥」页点击「导入到 CCS」，选择 Codex。启用导入的供应商后，打开 Codex 试发一条消息。'
+      },
+      community: {
+        title: '开发者交流',
+        summary: '分享工作流，交流接入经验',
+        instructions: '欢迎分享实用配置和模型使用体验。反馈问题时，请附上客户端版本、模型名称和报错信息，并隐去 API Key。'
+      },
+      openKeys: '前往 API 密钥'
     },
     // 用户痛点区块
     painPoints: {
@@ -50,12 +64,22 @@ export default {
       subtitle: '简单三步，开始省心使用 AI'
     },
     features: {
-      unifiedGateway: '一键接入',
-      unifiedGatewayDesc: '获取一个 API 密钥，即可调用所有已接入的 AI 模型，无需分别申请。',
-      multiAccount: '稳定可靠',
-      multiAccountDesc: '智能调度多个上游账号，自动切换和负载均衡，告别频繁报错。',
-      balanceQuota: '用多少付多少',
-      balanceQuotaDesc: '按实际使用量计费，支持设置配额上限，团队用量一目了然。'
+      quality: {
+        title: '质量',
+        description: '同步最新旗舰模型 ChatGPT 6.3，使用官方长期订阅账号，持续监控模型质量。'
+      },
+      speed: {
+        title: '快速',
+        description: '香港机房支持国内直连，接入延迟 30 ms。'
+      },
+      stability: {
+        title: '稳定',
+        description: '多网络出口冗余，全天候自动选路，OpenAI 优选链路平均 RTT 为 270 ms。'
+      },
+      security: {
+        title: '安全',
+        description: '直连官方服务，不存储对话数据，无多级中转。公司已高强度自用半年以上。'
+      }
     },
     // 优势对比
     comparison: {
@@ -98,7 +122,6 @@ export default {
       description: '一个 API，多种选择',
       supported: '已支持',
       soon: '即将推出',
-      claude: 'Claude',
       gemini: 'Gemini',
       antigravity: 'Antigravity',
       more: '更多'
