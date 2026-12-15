@@ -213,6 +213,11 @@ func enqueueOpsErrorLog(ops *service.OpsService, entry *service.OpsInsertErrorLo
 		return
 	}
 	entry.UserAgent = normalizeOpsPersistentUserAgent(entry.UserAgent)
+	if err := ops.PrepareErrorLogForQueue(entry); err != nil {
+		opsErrorLogDropped.Add(1)
+		maybeLogOpsErrorLogDrop()
+		return
+	}
 	if entry.ErrorBody != "" {
 		originalBody := entry.ErrorBody
 		body, truncated := service.SanitizeOpsErrorBodyForQueue(originalBody)
@@ -220,11 +225,6 @@ func enqueueOpsErrorLog(ops *service.OpsService, entry *service.OpsInsertErrorLo
 		if truncated || body != originalBody {
 			opsErrorLogSanitized.Add(1)
 		}
-	}
-	if err := service.SanitizeOpsUpstreamErrorsForQueue(entry); err != nil {
-		opsErrorLogDropped.Add(1)
-		maybeLogOpsErrorLogDrop()
-		return
 	}
 	select {
 	case <-opsErrorLogShutdownCh:

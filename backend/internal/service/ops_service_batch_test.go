@@ -6,8 +6,51 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/stretchr/testify/require"
 )
+
+func TestOpsServiceOmitsErrorBodiesWhenLoggingDisabled(t *testing.T) {
+	t.Parallel()
+
+	const body = `{"input":"private prompt"}`
+	newEntry := func() *OpsInsertErrorLogInput {
+		return &OpsInsertErrorLogInput{
+			ErrorBody:           body,
+			UpstreamErrorDetail: strPtr(body),
+			UpstreamErrors: []*OpsUpstreamErrorEvent{{
+				UpstreamStatusCode:   502,
+				UpstreamResponseBody: body,
+				Detail:               body,
+				Message:              "upstream unavailable",
+			}},
+		}
+	}
+	checkEntry := func(t *testing.T, entry *OpsInsertErrorLogInput) {
+		t.Helper()
+		require.Empty(t, entry.ErrorBody)
+		require.Nil(t, entry.UpstreamErrorDetail)
+		require.NotNil(t, entry.UpstreamErrorsJSON)
+		require.NotContains(t, *entry.UpstreamErrorsJSON, "private prompt")
+		require.NotContains(t, *entry.UpstreamErrorsJSON, "upstream_response_body")
+		require.NotContains(t, *entry.UpstreamErrorsJSON, "\"detail\"")
+		require.Contains(t, *entry.UpstreamErrorsJSON, `"upstream_status_code":502`)
+	}
+	cfg := &config.Config{}
+	cfg.Ops.Enabled = true
+	repo := &opsRepoMock{
+		InsertErrorLogFn: func(_ context.Context, entry *OpsInsertErrorLogInput) (int64, error) {
+			checkEntry(t, entry)
+			return 1, nil
+		},
+	}
+	svc := &OpsService{cfg: cfg, opsRepo: repo}
+	queued := newEntry()
+	require.NoError(t, svc.PrepareErrorLogForQueue(queued))
+	checkEntry(t, queued)
+	require.NoError(t, svc.RecordError(context.Background(), queued))
+	require.NoError(t, svc.RecordError(context.Background(), newEntry()))
+}
 
 func TestOpsServiceRecordErrorBatch_SanitizesAndBatches(t *testing.T) {
 	t.Parallel()
