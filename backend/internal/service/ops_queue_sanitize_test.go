@@ -22,7 +22,7 @@ func TestSanitizeOpsUpstreamErrorsForQueueBoundsAndRedacts(t *testing.T) {
 		})
 	}
 
-	if err := sanitizeOpsUpstreamErrors(entry, true); err != nil {
+	if err := SanitizeOpsUpstreamErrorsForQueue(entry); err != nil {
 		t.Fatal(err)
 	}
 	if entry.UpstreamErrors != nil {
@@ -74,7 +74,7 @@ func TestSanitizeOpsUpstreamErrorsForQueueHardBoundsEventCount(t *testing.T) {
 			Message:            "attempt",
 		})
 	}
-	if err := sanitizeOpsUpstreamErrors(entry, true); err != nil {
+	if err := SanitizeOpsUpstreamErrorsForQueue(entry); err != nil {
 		t.Fatal(err)
 	}
 	events, err := ParseOpsUpstreamErrors(*entry.UpstreamErrorsJSON)
@@ -125,7 +125,7 @@ func TestSanitizeOpsUpstreamErrorsForQueueHardBoundsSerializedBytes(t *testing.T
 			Detail:               strings.Repeat("d", 10_000),
 		})
 	}
-	if err := sanitizeOpsUpstreamErrors(entry, true); err != nil {
+	if err := SanitizeOpsUpstreamErrorsForQueue(entry); err != nil {
 		t.Fatal(err)
 	}
 	// The newest event is always kept even when it alone exceeds the remaining
@@ -166,7 +166,7 @@ func TestSanitizeOpsUpstreamErrorsForQueueDropsEmptyButKeepsOlderTrimmedEvents(t
 		}
 		entry.UpstreamErrors = append(entry.UpstreamErrors, ev)
 	}
-	if err := sanitizeOpsUpstreamErrors(entry, true); err != nil {
+	if err := SanitizeOpsUpstreamErrorsForQueue(entry); err != nil {
 		t.Fatal(err)
 	}
 	events, err := ParseOpsUpstreamErrors(*entry.UpstreamErrorsJSON)
@@ -188,7 +188,7 @@ func TestSanitizeOpsUpstreamErrorsForQueueIgnoresCallerSuppliedDropCount(t *test
 	entry := &OpsInsertErrorLogInput{UpstreamErrors: []*OpsUpstreamErrorEvent{
 		{UpstreamStatusCode: 500, ProxyName: opsProxyNameDirect, DroppedEarlierAttempts: 99},
 	}}
-	if err := sanitizeOpsUpstreamErrors(entry, true); err != nil {
+	if err := SanitizeOpsUpstreamErrorsForQueue(entry); err != nil {
 		t.Fatal(err)
 	}
 	events, err := ParseOpsUpstreamErrors(*entry.UpstreamErrorsJSON)

@@ -401,19 +401,10 @@ func SanitizeOpsErrorBodyForQueue(raw string) (string, bool) {
 	return sanitizeErrorBodyForStorage(raw, OpsErrorLogQueueBodyMaxBytes)
 }
 
-// PrepareErrorLogForQueue applies the body policy and bounds attempt data
-// before the entry enters the asynchronous queue.
-func (s *OpsService) PrepareErrorLogForQueue(entry *OpsInsertErrorLogInput) error {
-	return s.sanitizeErrorLogBodies(entry)
-}
-
-func (s *OpsService) sanitizeErrorLogBodies(entry *OpsInsertErrorLogInput) error {
-	keepBodies := s.cfg == nil || s.cfg.Gateway.LogUpstreamErrorBody
-	if !keepBodies {
-		entry.ErrorBody = ""
-		entry.UpstreamErrorDetail = nil
-	}
-	return sanitizeOpsUpstreamErrors(entry, keepBodies)
+// SanitizeOpsUpstreamErrorsForQueue bounds and serializes attempt-level data
+// before the entry can consume asynchronous queue capacity.
+func SanitizeOpsUpstreamErrorsForQueue(entry *OpsInsertErrorLogInput) error {
+	return sanitizeOpsUpstreamErrors(entry)
 }
 
 func (s *OpsService) RecordError(ctx context.Context, entry *OpsInsertErrorLogInput) error {
@@ -554,7 +545,7 @@ func (s *OpsService) prepareErrorLogInput(ctx context.Context, entry *OpsInsertE
 		}
 	}
 
-	if err := s.sanitizeErrorLogBodies(entry); err != nil {
+	if err := sanitizeOpsUpstreamErrors(entry); err != nil {
 		return nil, false, err
 	}
 
@@ -575,7 +566,7 @@ const (
 	opsUpstreamErrorsQueueMaxBytes = 512 * 1024
 )
 
-func sanitizeOpsUpstreamErrors(entry *OpsInsertErrorLogInput, keepBodies bool) error {
+func sanitizeOpsUpstreamErrors(entry *OpsInsertErrorLogInput) error {
 	if entry == nil || len(entry.UpstreamErrors) == 0 {
 		return nil
 	}
@@ -608,7 +599,7 @@ func sanitizeOpsUpstreamErrors(entry *OpsInsertErrorLogInput, keepBodies bool) e
 		out.ProxyName = truncateString(strings.TrimSpace(out.ProxyName), 128)
 		out.UpstreamRequestID = truncateString(strings.TrimSpace(out.UpstreamRequestID), 128)
 		out.UpstreamURL = truncateString(strings.TrimSpace(out.UpstreamURL), urlMaxLen)
-		if body := strings.TrimSpace(out.UpstreamResponseBody); keepBodies && keepBody && body != "" {
+		if body := strings.TrimSpace(out.UpstreamResponseBody); keepBody && body != "" {
 			out.UpstreamResponseBody, _ = sanitizeErrorBodyForStorage(body, OpsErrorLogQueueBodyMaxBytes)
 		} else {
 			out.UpstreamResponseBody = ""
@@ -639,7 +630,7 @@ func sanitizeOpsUpstreamErrors(entry *OpsInsertErrorLogInput, keepBodies bool) e
 		if out.UpstreamStatusCode == 0 && out.Message == "" && detail == "" {
 			continue
 		}
-		if keepBodies && keepBody && detail != "" {
+		if keepBody && detail != "" {
 			// Keep upstream detail small while the event waits in the queue.
 			sanitizedDetail, _ := sanitizeErrorBodyForStorage(detail, OpsErrorLogQueueBodyMaxBytes)
 			out.Detail = sanitizedDetail

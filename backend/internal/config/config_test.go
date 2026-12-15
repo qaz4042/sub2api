@@ -110,19 +110,6 @@ func TestLoadRequestBodyMemoryBudget(t *testing.T) {
 	})
 }
 
-func TestLoadGatewayErrorBodyLogging(t *testing.T) {
-	resetViperWithJWTSecret(t)
-	t.Setenv("GATEWAY_LOG_UPSTREAM_ERROR_BODY", "")
-	cfg, err := Load()
-	require.NoError(t, err)
-	require.False(t, cfg.Gateway.LogUpstreamErrorBody)
-
-	t.Setenv("GATEWAY_LOG_UPSTREAM_ERROR_BODY", "true")
-	cfg, err = Load()
-	require.NoError(t, err)
-	require.True(t, cfg.Gateway.LogUpstreamErrorBody)
-}
-
 func TestLoadDefaultModelsListReadMaxBytes(t *testing.T) {
 	resetViperWithJWTSecret(t)
 	cfg, err := Load()
