@@ -26,6 +26,7 @@ type ChannelStatusEntry struct {
 type ChannelStatusProbe struct {
 	Status    string    `json:"status"`
 	CheckedAt time.Time `json:"checked_at"`
+	LatencyMs *int      `json:"latency_ms"`
 }
 
 func (s *ChannelMonitorService) ExportChannelStatus(ctx context.Context, allowed map[int64]struct{}) (*ChannelStatusSnapshot, error) {
@@ -60,7 +61,7 @@ func (s *ChannelMonitorService) ExportChannelStatus(ctx context.Context, allowed
 				channel.CheckedAt, channel.Status, channel.LatencyMs = &checkedAt, &latest.Status, latest.LatencyMs
 				for i := len(probes) - 1; i >= 0; i-- {
 					probe := probes[i]
-					channel.History = append(channel.History, ChannelStatusProbe{probe.Status, probe.CheckedAt.UTC()})
+					channel.History = append(channel.History, ChannelStatusProbe{Status: probe.Status, CheckedAt: probe.CheckedAt.UTC(), LatencyMs: probe.LatencyMs})
 				}
 			}
 			if stat := indexAvailabilityByModel(availability[monitor.ID])[monitor.PrimaryModel]; stat != nil && stat.TotalChecks > 0 {
