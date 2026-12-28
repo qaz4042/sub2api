@@ -23,14 +23,14 @@ func (*channelStatusRepo) ListEnabled(context.Context) ([]*ChannelMonitor, error
 	}, nil
 }
 
-func (*channelStatusRepo) ListRecentHistoryForMonitors(_ context.Context, ids []int64, _ map[int64]string, limit int) (map[int64][]*ChannelMonitorHistoryEntry, error) {
-	if len(ids) != 2 || ids[0] != 13 || ids[1] != 14 || limit != 60 {
+func (*channelStatusRepo) ListHistoryForMonitorsSince(_ context.Context, ids []int64, _ map[int64]string, since time.Time) (map[int64][]*ChannelMonitorHistoryEntry, error) {
+	if len(ids) != 2 || ids[0] != 13 || ids[1] != 14 || time.Since(since) < 24*time.Hour || time.Since(since) > 24*time.Hour+time.Minute {
 		return nil, errors.New("unexpected monitor selection")
 	}
 	return map[int64][]*ChannelMonitorHistoryEntry{
 		13: {
-			{Status: "degraded", CheckedAt: time.Unix(200, 0)},
-			{Status: "failed", CheckedAt: time.Unix(100, 0)},
+			{Status: "degraded", CheckedAt: time.Now().Add(-time.Minute)},
+			{Status: "failed", CheckedAt: time.Now().Add(-2 * time.Minute)},
 		},
 	}, nil
 }

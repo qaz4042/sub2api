@@ -41,10 +41,10 @@ func (s *ChannelMonitorService) ExportChannelStatus(ctx context.Context, allowed
 		}
 		return !included || m.PrimaryModel == "" || m.CheckMode == MonitorCheckModeQuota
 	})
-	snapshot := &ChannelStatusSnapshot{Channels: make([]ChannelStatusEntry, 0, len(monitors))}
+	snapshot := &ChannelStatusSnapshot{UpdatedAt: time.Now().UTC(), Channels: make([]ChannelStatusEntry, 0, len(monitors))}
 	if len(monitors) > 0 {
 		ids, primary, _ := collectMonitorIndexes(monitors)
-		history, err := s.repo.ListRecentHistoryForMonitors(ctx, ids, primary, monitorTimelineMaxPoints)
+		history, err := s.repo.ListHistoryForMonitorsSince(ctx, ids, primary, snapshot.UpdatedAt.Add(-24*time.Hour))
 		if err != nil {
 			return nil, fmt.Errorf("load recent probes: %w", err)
 		}
@@ -73,6 +73,5 @@ func (s *ChannelMonitorService) ExportChannelStatus(ctx context.Context, allowed
 			snapshot.Channels = append(snapshot.Channels, channel)
 		}
 	}
-	snapshot.UpdatedAt = time.Now().UTC()
 	return snapshot, nil
 }
