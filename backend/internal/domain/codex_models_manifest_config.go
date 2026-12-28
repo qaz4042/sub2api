@@ -4,7 +4,9 @@ package domain
 // models manifest for an OpenAI group. When enabled, the group's Codex
 // /models requests bypass the scheduler and only use the pinned accounts.
 type GroupCodexModelsManifestConfig struct {
-	Enabled bool `json:"enabled"`
+	// AdvertiseImageInput exposes image uploads for every listed Composite model.
+	AdvertiseImageInput bool `json:"advertise_image_input,omitempty"`
+	Enabled             bool `json:"enabled"`
 	// AccountIDs is the ordered list of pinned account IDs. Order decides
 	// merge precedence for duplicate model slugs.
 	AccountIDs []int64 `json:"account_ids,omitempty"`

@@ -465,6 +465,13 @@ func newConfiguredCodexModelDescriptor(modelID string) configuredCodexModelDescr
 		InputModalities:                   []string{"text"},
 	}
 
+	if strings.EqualFold(modelID, "gemini-4-hydrogen") {
+		descriptor.SupportedReasoningLevels = append(descriptor.SupportedReasoningLevels,
+			configuredCodexReasoningLevel{Effort: "low", Description: configuredCodexReasoningLevelDescription("low")},
+			configuredCodexReasoningLevel{Effort: "high", Description: configuredCodexReasoningLevelDescription("high")},
+		)
+	}
+
 	// K3.1 Pro requires thinking; the generic "none" default is rejected upstream.
 	// Source: https://www.kimi.com/code/docs/kimi-code/models.html
 	if isKimiK31Model(modelID) {
@@ -988,9 +995,10 @@ func buildCodexModelsManifestForAccounts(
 		compositeRoutesAvailable,
 	)
 	modelMetadata := make(map[string]codexModelMetadataOverride, len(modelIDs))
+	advertiseImageInput := group != nil && effectivePlatform == PlatformComposite && group.CodexModelsManifestConfig.AdvertiseImageInput
 	for _, modelID := range modelIDs {
 		modelID = strings.TrimSpace(modelID)
-		if groupCodexModelSupportsImageInput(
+		if advertiseImageInput || groupCodexModelSupportsImageInput(
 			effectivePlatform,
 			modelID,
 			accounts,

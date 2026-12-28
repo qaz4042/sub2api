@@ -481,6 +481,24 @@ func TestBuildCodexModelsManifestUsesSingleNoneReasoningChoiceForCustomModel(t *
 	require.Equal(t, "none", firstLevel["effort"])
 }
 
+func TestBuildCodexModelsManifestAdvertisesGeminiHydrogenReasoningChoices(t *testing.T) {
+	t.Parallel()
+
+	body, err := BuildCodexModelsManifest([]string{"gemini-4-hydrogen"})
+	require.NoError(t, err)
+	models := decodeCodexManifestModels(t, body)
+	require.Len(t, models, 1)
+	require.Equal(t, "none", models[0]["default_reasoning_level"])
+	levels, ok := models[0]["supported_reasoning_levels"].([]any)
+	require.True(t, ok)
+	require.Len(t, levels, 3)
+	for i, effort := range []string{"none", "low", "high"} {
+		level, ok := levels[i].(map[string]any)
+		require.True(t, ok)
+		require.Equal(t, effort, level["effort"])
+	}
+}
+
 // Scenario: 已知推理模型保留真实档位。
 func TestBuildCodexModelsManifestKeepsKnownReasoningChoices(t *testing.T) {
 	t.Parallel()

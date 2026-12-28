@@ -13,12 +13,15 @@ const maxCodexModelsManifestAccounts = 10
 
 // normalizeCodexModelsManifestConfig normalizes a group's pinned-accounts Codex
 // manifest config before persistence:
-//   - Non-OpenAI platforms always persist a disabled zero config (spec: silently
-//     normalize instead of rejecting).
+//   - Non-OpenAI platforms disable account pinning. Composite groups may
+//     advertise image input independently of pinning.
 //   - Account IDs are de-duplicated preserving first-seen order; invalid IDs (<= 0)
 //     are dropped. The list is kept even when disabled so toggling enabled back
 //     on does not lose the previous selection.
 func normalizeCodexModelsManifestConfig(platform string, cfg GroupCodexModelsManifestConfig) GroupCodexModelsManifestConfig {
+	if platform == PlatformComposite {
+		return GroupCodexModelsManifestConfig{AdvertiseImageInput: cfg.AdvertiseImageInput}
+	}
 	if platform != PlatformOpenAI {
 		return GroupCodexModelsManifestConfig{}
 	}
