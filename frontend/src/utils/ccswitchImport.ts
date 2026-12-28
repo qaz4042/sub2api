@@ -38,7 +38,7 @@ export function resolveCcSwitchClientTypes(
         ...(allowMessagesDispatch ? ['claude'] as const : [])
       ]
     case 'composite':
-      return ['claude', 'codex-http']
+      return ['claude', 'codex-http', 'gemini']
     case 'antigravity':
       return ['claude', 'gemini']
     case 'gemini':
@@ -98,6 +98,9 @@ export function resolveCcSwitchImportConfig(
   clientType: CcSwitchClientType,
   baseUrl: string
 ): CcSwitchImportConfig {
+  if (platform === 'composite' && clientType === 'gemini') {
+    return { app: 'gemini', endpoint: baseUrl }
+  }
   switch (platform || 'anthropic') {
     case 'antigravity':
       return {
@@ -109,8 +112,7 @@ export function resolveCcSwitchImportConfig(
       if (clientType === 'claude') return { app: 'claude', endpoint: baseUrl }
       return {
         app: 'codex',
-        // CC Switch's Codex provider appends the OpenAI-compatible path itself.
-        // Passing /v1 here can make the client request /v1/v1/....
+        // CC Switch appends the OpenAI-compatible path itself.
         endpoint: withoutTrailingSlashes(baseUrl),
         model: OPENAI_CC_SWITCH_CODEX_MODEL
       }

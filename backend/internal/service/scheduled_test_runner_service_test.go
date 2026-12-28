@@ -65,7 +65,7 @@ func TestScheduledTestBackgroundRespectsOpenAIQuotaReset(t *testing.T) {
 	}
 	upstream := &queuedHTTPUpstream{responses: []*http.Response{
 		newJSONResponse(http.StatusTooManyRequests, fmt.Sprintf(`{"error":{"type":"usage_limit_reached","resets_at":%d}}`, reset.Unix())),
-		newJSONResponse(http.StatusOK, "data: {\"type\":\"response.completed\"}\n\n"),
+		newJSONResponse(http.StatusOK, successfulResponsesProbeSSE),
 	}}
 	svc := &AccountTestService{accountRepo: repo, httpUpstream: upstream}
 
